@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — Nurse Website</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --bg:#0F1419;--surface:#161D26;--card:#1C2530;--border:#243040;
+    --teal:#2DC0B0;--teal-dim:#1A7A70;--teal-pale:rgba(45,192,176,.08);
+    --text:#E8EDF2;--muted:#7A8A9A;--light:#B0BEC8;
+    --red:#E05555;--green:#4CAF7D;--amber:#F5A623;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+  /* LOGIN */
+  #login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--bg);position:relative;overflow:hidden;}
+  #login-screen::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 50%,rgba(45,192,176,.06) 0%,transparent 70%);}
+  .login-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:48px;width:100%;max-width:420px;position:relative;z-index:1;}
+  .login-logo{text-align:center;margin-bottom:36px;}
+  .login-logo .icon{font-size:40px;display:block;margin-bottom:12px;}
+  .login-logo h1{font-family:'Cormorant Garamond',serif;font-size:28px;font-weight:300;color:var(--text);}
+  .login-logo p{font-size:12px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-top:4px;}
+  .field{margin-bottom:20px;}
+  .field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:8px;}
+  .field input{width:100%;padding:13px 16px;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s;}
+  .field input:focus{border-color:var(--teal);}
+  .login-btn{width:100%;padding:14px;background:var(--teal);color:#0F1419;border:none;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;letter-spacing:.05em;transition:all .2s;}
+  .login-btn:hover{background:#25a898;transform:translateY(-1px);}
+  .login-err{font-size:13px;color:var(--red);text-align:center;margin-top:14px;display:none;}
+
+  /* ADMIN LAYOUT */
+  #admin-screen{display:none;min-height:100vh;}
+  .admin-layout{display:grid;grid-template-columns:240px 1fr;min-height:100vh;}
+
+  /* SIDEBAR */
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);padding:0;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;}
+  .sidebar-header{padding:24px 20px;border-bottom:1px solid var(--border);}
+  .sidebar-logo{font-family:'Cormorant Garamond',serif;font-size:20px;font-weight:400;color:var(--teal);}
+  .sidebar-sub{font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-top:2px;}
+  .sidebar-nav{padding:16px 12px;flex:1;}
+  .nav-item{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:7px;margin-bottom:4px;font-size:13px;color:var(--muted);transition:all .2s;cursor:pointer;border:none;background:none;width:100%;text-align:left;}
+  .nav-item:hover{background:var(--card);color:var(--text);}
+  .nav-item.active{background:var(--teal-pale);color:var(--teal);border:1px solid rgba(45,192,176,.15);}
+  .nav-icon{font-size:16px;width:20px;text-align:center;}
+  .sidebar-footer{padding:16px 12px;border-top:1px solid var(--border);}
+  .logout-btn{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:7px;font-size:13px;color:var(--muted);cursor:pointer;border:none;background:none;width:100%;transition:all .2s;}
+  .logout-btn:hover{color:var(--red);background:rgba(224,85,85,.08);}
+
+  /* MAIN */
+  .main{padding:36px;overflow-y:auto;}
+  .page-header{margin-bottom:32px;}
+  .page-title{font-family:'Cormorant Garamond',serif;font-size:32px;font-weight:300;color:var(--text);}
+  .page-subtitle{font-size:13px;color:var(--muted);margin-top:4px;}
+
+  /* TABS */
+  .tab-content{display:none;}
+  .tab-content.active{display:block;}
+
+  /* CARDS */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:28px;margin-bottom:24px;}
+  .card-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:20px;display:flex;align-items:center;gap:8px;}
+  .card-title .ct-icon{font-size:18px;}
+
+  /* FORM ELEMENTS */
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .form-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+  .fg{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+  .fg.full{grid-column:1/-1;}
+  .fg label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);}
+  .fg input,.fg textarea,.fg select{padding:11px 14px;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:border-color .2s;resize:vertical;}
+  .fg input:focus,.fg textarea:focus{border-color:var(--teal);}
+  .fg textarea{min-height:90px;}
+
+  /* BUTTONS */
+  .btn{padding:10px 22px;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;border:none;transition:all .2s;display:inline-flex;align-items:center;gap:8px;}
+  .btn-teal{background:var(--teal);color:#0F1419;}
+  .btn-teal:hover{background:#25a898;transform:translateY(-1px);}
+  .btn-outline{background:transparent;border:1px solid var(--border);color:var(--muted);}
+  .btn-outline:hover{border-color:var(--teal);color:var(--teal);}
+  .btn-red{background:rgba(224,85,85,.1);color:var(--red);border:1px solid rgba(224,85,85,.2);}
+  .btn-red:hover{background:rgba(224,85,85,.2);}
+  .btn-sm{padding:7px 14px;font-size:12px;}
+  .btn-actions{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;}
+
+  /* TOAST */
+  #toast{position:fixed;bottom:32px;right:32px;padding:14px 22px;border-radius:8px;font-size:13px;font-weight:500;z-index:9999;transform:translateY(100px);opacity:0;transition:all .3s;}
+  #toast.show{transform:translateY(0);opacity:1;}
+  #toast.success{background:#1B3A2A;border:1px solid var(--green);color:var(--green);}
+  #toast.error{background:#3A1B1B;border:1px solid var(--red);color:var(--red);}
+
+  /* MESSAGES TABLE */
+  .messages-table{width:100%;border-collapse:collapse;}
+  .messages-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding:10px 14px;border-bottom:1px solid var(--border);}
+  .messages-table td{padding:14px;border-bottom:1px solid rgba(36,48,64,.5);font-size:13px;vertical-align:top;}
+  .messages-table tr:hover td{background:var(--card);}
+  .msg-unread td{color:var(--text);}
+  .msg-read td{color:var(--muted);}
+  .badge-unread{background:rgba(45,192,176,.15);color:var(--teal);padding:2px 8px;border-radius:20px;font-size:11px;}
+  .badge-read{background:var(--card);color:var(--muted);padding:2px 8px;border-radius:20px;font-size:11px;}
+  .msg-preview{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+  /* LIST ITEMS (specialties, exp, edu, skills) */
+  .list-item{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:20px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;}
+  .list-item-info{flex:1;}
+  .list-item-title{font-size:14px;font-weight:500;margin-bottom:4px;}
+  .list-item-sub{font-size:12px;color:var(--muted);line-height:1.6;}
+  .list-item-actions{display:flex;gap:8px;flex-shrink:0;}
+  .add-form{background:var(--teal-pale);border:1px solid rgba(45,192,176,.15);border-radius:8px;padding:22px;margin-bottom:20px;display:none;}
+  .add-form.open{display:block;}
+  .tags-input{font-size:12px;}
+
+  /* PHOTO UPLOAD */
+  .photo-upload{border:2px dashed var(--border);border-radius:8px;padding:36px;text-align:center;transition:border-color .2s;}
+  .photo-upload:hover{border-color:var(--teal);}
+  .photo-preview{width:140px;height:140px;border-radius:50%;object-fit:cover;margin:0 auto 16px;display:block;border:3px solid var(--teal);}
+  .photo-placeholder{width:140px;height:140px;border-radius:50%;background:var(--card);margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:48px;border:3px solid var(--border);}
+
+  /* STATS CARDS */
+  .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;}
+  .stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px;}
+  .stat-card .s-num{font-family:'Cormorant Garamond',serif;font-size:36px;font-weight:300;color:var(--teal);}
+  .stat-card .s-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:4px;}
+
+  /* SKILL BAR PREVIEW */
+  .skill-bar-preview{height:4px;background:var(--border);border-radius:2px;margin-top:6px;}
+  .skill-bar-fill{height:100%;background:var(--teal);border-radius:2px;transition:width .4s;}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <span class="icon">🏥</span>
+      <h1>Admin Panel</h1>
+      <p>Nurse Personal Website</p>
+    </div>
+    <div class="field"><label>Email Address</label><input type="email" id="login-email" value="mou@gmail.com" placeholder="your@email.com"></div>
+    <div class="field"><label>Password</label><input type="password" id="login-pass" placeholder="••••••••"></div>
+    <button class="login-btn" id="login-btn" onclick="doLogin()">Sign In →</button>
+    <div class="login-err" id="login-err"></div>
+  </div>
+</div>
+
+<!-- ADMIN -->
+<div id="admin-screen">
+  <div class="admin-layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">🏥 Nurse Admin</div>
+        <div class="sidebar-sub">Content Manager</div>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" onclick="showTab('dashboard')"><span class="nav-icon">📊</span>Dashboard</button>
+        <button class="nav-item" onclick="showTab('profile')"><span class="nav-icon">👤</span>Profile & Info</button>
+        <button class="nav-item" onclick="showTab('photo')"><span class="nav-icon">📷</span>Profile Photo</button>
+        <button class="nav-item" onclick="showTab('specialties')"><span class="nav-icon">💊</span>Specialties</button>
+        <button class="nav-item" onclick="showTab('experience')"><span class="nav-icon">🏢</span>Experience</button>
+        <button class="nav-item" onclick="showTab('education')"><span class="nav-icon">🎓</span>Education</button>
+        <button class="nav-item" onclick="showTab('skills')"><span class="nav-icon">📈</span>Skills</button>
+        <button class="nav-item" onclick="showTab('messages')"><span class="nav-icon">📬</span>Messages <span id="unread-badge" style="margin-left:auto;background:var(--teal);color:#0F1419;font-size:10px;padding:2px 7px;border-radius:10px;display:none"></span></button>
+      </nav>
+      <div class="sidebar-footer">
+        <a href="nurse_website.html" target="_blank" style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:7px;font-size:13px;color:var(--muted);text-decoration:none;margin-bottom:8px;transition:all .2s" onmouseover="this.style.color='var(--teal)'" onmouseout="this.style.color='var(--muted)'">🌐 View Website</a>
+        <button class="logout-btn" onclick="doLogout()">🚪 Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+
+      <!-- DASHBOARD -->
+      <div class="tab-content active" id="tab-dashboard">
+        <div class="page-header">
+          <div class="page-title">Dashboard</div>
+          <div class="page-subtitle">Welcome back! Here's an overview of your website.</div>
+        </div>
+        <div class="stats-row" id="dash-stats">
+          <div class="stat-card"><div class="s-num" id="ds-messages">—</div><div class="s-label">Total Messages</div></div>
+          <div class="stat-card"><div class="s-num" id="ds-unread">—</div><div class="s-label">Unread Messages</div></div>
+          <div class="stat-card"><div class="s-num" id="ds-specialties">—</div><div class="s-label">Specialties</div></div>
+          <div class="stat-card"><div class="s-num" id="ds-skills">—</div><div class="s-label">Skills Listed</div></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">⚡</span>Quick Actions</div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <button class="btn btn-teal" onclick="showTab('profile')">✏️ Edit Profile</button>
+            <button class="btn btn-outline" onclick="showTab('messages')">📬 View Messages</button>
+            <button class="btn btn-outline" onclick="showTab('photo')">📷 Update Photo</button>
+            <a href="nurse_website.html" target="_blank" class="btn btn-outline">🌐 View Website</a>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">📬</span>Latest Messages</div>
+          <div id="dash-messages-preview">Loading...</div>
+        </div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="tab-content" id="tab-profile">
+        <div class="page-header">
+          <div class="page-title">Profile & Info</div>
+          <div class="page-subtitle">Edit your personal information displayed on the website.</div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">👤</span>Personal Info</div>
+          <div class="form-grid">
+            <div class="fg"><label>Full Name</label><input id="p-name" type="text"></div>
+            <div class="fg"><label>Professional Tag (e.g. RN, BSN)</label><input id="p-tag" type="text"></div>
+            <div class="fg"><label>Job Title</label><input id="p-title" type="text"></div>
+            <div class="fg"><label>Years of Experience</label><input id="p-years" type="number"></div>
+            <div class="fg full"><label>Bio (Hero Section)</label><textarea id="p-bio"></textarea></div>
+            <div class="fg full"><label>Bio 2 (About Section)</label><textarea id="p-bio2"></textarea></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">📊</span>Stats Numbers</div>
+          <div class="form-grid">
+            <div class="fg"><label>Patients Cared For (e.g. 2,400+)</label><input id="p-patients" type="text"></div>
+            <div class="fg"><label>Certifications Count</label><input id="p-certs" type="number"></div>
+            <div class="fg"><label>Hospitals Served</label><input id="p-hospitals" type="number"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="ct-icon">📞</span>Contact Info</div>
+          <div class="form-grid">
+            <div class="fg"><label>Location</label><input id="p-location" type="text"></div>
+            <div class="fg"><label>Email</label><input id="p-email" type="email"></div>
+            <div class="fg"><label>Phone</label><input id="p-phone" type="text"></div>
+            <div class="fg"><label>LinkedIn</label><input id="p-linkedin" type="text"></div>
+            <div class="fg full"><label>Open To (opportunities text)</label><textarea id="p-opento" rows="2"></textarea></div>
+          </div>
+        </div>
+        <div class="btn-actions">
+          <button class="btn btn-teal" onclick="saveProfile()">💾 Save All Changes</button>
+        </div>
+      </div>
+
+      <!-- PHOTO -->
+      <div class="tab-content" id="tab-photo">
+        <div class="page-header">
+          <div class="page-title">Profile Photo</div>
+          <div class="page-subtitle">Upload your photo — it will appear in the hero and about sections.</div>
+        </div>
+        <div class="card">
+          <div class="photo-upload" onclick="document.getElementById('photo-input').click()">
+            <div id="photo-preview-wrap">
+              <div class="photo-placeholder" id="photo-placeholder">👩‍⚕️</div>
+            </div>
+            <p style="color:var(--muted);font-size:13px;margin-bottom:8px">Click to upload a photo</p>
+            <p style="color:var(--muted);font-size:11px">JPG, PNG — max 5MB. Square photos work best.</p>
+            <input type="file" id="photo-input" accept="image/*" style="display:none" onchange="uploadPhoto(event)">
+          </div>
+          <div style="margin-top:16px">
+            <div id="photo-url-display" style="font-size:12px;color:var(--muted);word-break:break-all"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SPECIALTIES -->
+      <div class="tab-content" id="tab-specialties">
+        <div class="page-header">
+          <div class="page-title">Clinical Specialties</div>
+          <div class="page-subtitle">Manage the specialty cards shown on your website.</div>
+        </div>
+        <button class="btn btn-teal" style="margin-bottom:16px" onclick="toggleAddForm('spec')">＋ Add Specialty</button>
+        <div class="add-form" id="add-spec-form">
+          <div style="font-size:13px;font-weight:600;color:var(--teal);margin-bottom:16px">New Specialty</div>
+          <div class="form-grid">
+            <div class="fg"><label>Icon (emoji)</label><input id="ns-icon" type="text" placeholder="🫀"></div>
+            <div class="fg"><label>Sort Order</label><input id="ns-order" type="number" value="10"></div>
+            <div class="fg full"><label>Title</label><input id="ns-title" type="text" placeholder="Critical Care (ICU)"></div>
+            <div class="fg full"><label>Description</label><textarea id="ns-desc" placeholder="Describe this specialty..."></textarea></div>
+            <div class="fg full"><label>Tags (comma separated)</label><input id="ns-tags" type="text" placeholder="Ventilator, CRRT, Hemodynamics" class="tags-input"></div>
+          </div>
+          <div class="btn-actions"><button class="btn btn-teal btn-sm" onclick="addSpecialty()">Add Specialty</button><button class="btn btn-outline btn-sm" onclick="toggleAddForm('spec')">Cancel</button></div>
+        </div>
+        <div id="spec-list">Loading...</div>
+      </div>
+
+      <!-- EXPERIENCE -->
+      <div class="tab-content" id="tab-experience">
+        <div class="page-header">
+          <div class="page-title">Work Experience</div>
+          <div class="page-subtitle">Manage your professional timeline.</div>
+        </div>
+        <button class="btn btn-teal" style="margin-bottom:16px" onclick="toggleAddForm('exp')">＋ Add Experience</button>
+        <div class="add-form" id="add-exp-form">
+          <div style="font-size:13px;font-weight:600;color:var(--teal);margin-bottom:16px">New Experience</div>
+          <div class="form-grid">
+            <div class="fg"><label>Date Range</label><input id="ne-date" type="text" placeholder="2021 — Present"></div>
+            <div class="fg"><label>Sort Order</label><input id="ne-order" type="number" value="10"></div>
+            <div class="fg full"><label>Role / Position</label><input id="ne-role" type="text" placeholder="Senior Registered Nurse — ICU"></div>
+            <div class="fg full"><label>Organization</label><input id="ne-org" type="text" placeholder="St. Mary's Medical Center, Chicago, IL"></div>
+            <div class="fg full"><label>Description</label><textarea id="ne-desc"></textarea></div>
+          </div>
+          <div class="btn-actions"><button class="btn btn-teal btn-sm" onclick="addExperience()">Add Experience</button><button class="btn btn-outline btn-sm" onclick="toggleAddForm('exp')">Cancel</button></div>
+        </div>
+        <div id="exp-list">Loading...</div>
+      </div>
+
+      <!-- EDUCATION -->
+      <div class="tab-content" id="tab-education">
+        <div class="page-header">
+          <div class="page-title">Education & Certifications</div>
+          <div class="page-subtitle">Manage your academic background and certifications.</div>
+        </div>
+        <button class="btn btn-teal" style="margin-bottom:16px" onclick="toggleAddForm('edu')">＋ Add Education</button>
+        <div class="add-form" id="add-edu-form">
+          <div style="font-size:13px;font-weight:600;color:var(--teal);margin-bottom:16px">New Education / Cert</div>
+          <div class="form-grid">
+            <div class="fg"><label>Icon (emoji)</label><input id="nedu-icon" type="text" placeholder="🎓"></div>
+            <div class="fg"><label>Sort Order</label><input id="nedu-order" type="number" value="10"></div>
+            <div class="fg full"><label>Degree / Certification</label><input id="nedu-degree" type="text" placeholder="Bachelor of Science in Nursing (BSN)"></div>
+            <div class="fg full"><label>School / Issuer</label><input id="nedu-school" type="text" placeholder="Loyola University Chicago"></div>
+            <div class="fg full"><label>Year Info</label><input id="nedu-year" type="text" placeholder="Graduated 2016 · Magna Cum Laude"></div>
+          </div>
+          <div class="btn-actions"><button class="btn btn-teal btn-sm" onclick="addEducation()">Add Entry</button><button class="btn btn-outline btn-sm" onclick="toggleAddForm('edu')">Cancel</button></div>
+        </div>
+        <div id="edu-list">Loading...</div>
+      </div>
+
+      <!-- SKILLS -->
+      <div class="tab-content" id="tab-skills">
+        <div class="page-header">
+          <div class="page-title">Clinical Skills</div>
+          <div class="page-subtitle">Manage skill proficiency percentages.</div>
+        </div>
+        <button class="btn btn-teal" style="margin-bottom:16px" onclick="toggleAddForm('skill')">＋ Add Skill</button>
+        <div class="add-form" id="add-skill-form">
+          <div style="font-size:13px;font-weight:600;color:var(--teal);margin-bottom:16px">New Skill</div>
+          <div class="form-grid-3">
+            <div class="fg"><label>Skill Name</label><input id="nsk-name" type="text" placeholder="Critical Care"></div>
+            <div class="fg"><label>Percentage (0-100)</label><input id="nsk-pct" type="number" min="0" max="100" value="85"></div>
+            <div class="fg"><label>Sort Order</label><input id="nsk-order" type="number" value="10"></div>
+          </div>
+          <div class="btn-actions"><button class="btn btn-teal btn-sm" onclick="addSkill()">Add Skill</button><button class="btn btn-outline btn-sm" onclick="toggleAddForm('skill')">Cancel</button></div>
+        </div>
+        <div id="skill-list">Loading...</div>
+      </div>
+
+      <!-- MESSAGES -->
+      <div class="tab-content" id="tab-messages">
+        <div class="page-header">
+          <div class="page-title">Contact Messages</div>
+          <div class="page-subtitle">Messages sent via the contact form on your website.</div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <table class="messages-table">
+            <thead><tr><th>Status</th><th>From</th><th>Subject</th><th>Message</th><th>Date</th><th>Action</th></tr></thead>
+            <tbody id="messages-tbody"><tr><td colspan="6" style="text-align:center;padding:32px;color:var(--muted)">Loading messages...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL='https://mwqxefexrnjiniyrkahn.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13cXhlZmV4cm5qaW5peXJrYWhuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI3MDA3ODUsImV4cCI6MjA4ODI3Njc4NX0.93SpoHVU1iM-93sPF-WfhB0O7FJa5OT07k1In6IRmpM';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+// TOAST
+function toast(msg,type='success'){const t=document.getElementById('toast');t.textContent=msg;t.className='show '+type;setTimeout(()=>t.className='',3000);}
+
+// LOGIN
+async function doLogin(){
+  const email=document.getElementById('login-email').value.trim();
+  const pass=document.getElementById('login-pass').value;
+  const btn=document.getElementById('login-btn');
+  const err=document.getElementById('login-err');
+  btn.textContent='Signing in...'; btn.disabled=true; err.style.display='none';
+  const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+  if(error){err.textContent=error.message;err.style.display='block';btn.textContent='Sign In →';btn.disabled=false;}
+  else{showAdmin();}
+}
+document.getElementById('login-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+async function doLogout(){await sb.auth.signOut();document.getElementById('admin-screen').style.display='none';document.getElementById('login-screen').style.display='flex';}
+
+function showAdmin(){
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('admin-screen').style.display='block';
+  loadAll();
+}
+
+// Check existing session
+(async()=>{const{data:{session}}=await sb.auth.getSession();if(session)showAdmin();})();
+
+// TABS
+function showTab(name){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+// TOGGLE ADD FORM
+function toggleAddForm(type){const f=document.getElementById('add-'+type+'-form');f.classList.toggle('open');}
+
+// LOAD ALL
+function loadAll(){loadProfile();loadSpecialties();loadExperience();loadEducation();loadSkills();loadMessages();loadDashboard();}
+
+// PROFILE
+async function loadProfile(){
+  const{data}=await sb.from('profile').select('*').single();
+  if(!data)return;
+  document.getElementById('p-name').value=data.name||'';
+  document.getElementById('p-tag').value=data.tag||'';
+  document.getElementById('p-title').value=data.title||'';
+  document.getElementById('p-years').value=data.years_exp||'';
+  document.getElementById('p-bio').value=data.bio||'';
+  document.getElementById('p-bio2').value=data.bio2||'';
+  document.getElementById('p-patients').value=data.patients_count||'';
+  document.getElementById('p-certs').value=data.certifications_count||'';
+  document.getElementById('p-hospitals').value=data.hospitals_count||'';
+  document.getElementById('p-location').value=data.location||'';
+  document.getElementById('p-email').value=data.email||'';
+  document.getElementById('p-phone').value=data.phone||'';
+  document.getElementById('p-linkedin').value=data.linkedin||'';
+  document.getElementById('p-opento').value=data.open_to||'';
+  if(data.photo_url){
+    document.getElementById('photo-preview-wrap').innerHTML=`<img src="${data.photo_url}" class="photo-preview">`;
+    document.getElementById('photo-url-display').textContent='Current photo: '+data.photo_url;
+  }
+}
+
+async function saveProfile(){
+  const{error}=await sb.from('profile').update({
+    name:document.getElementById('p-name').value,
+    tag:document.getElementById('p-tag').value,
+    title:document.getElementById('p-title').value,
+    years_exp:parseInt(document.getElementById('p-years').value)||8,
+    bio:document.getElementById('p-bio').value,
+    bio2:document.getElementById('p-bio2').value,
+    patients_count:document.getElementById('p-patients').value,
+    certifications_count:parseInt(document.getElementById('p-certs').value)||0,
+    hospitals_count:parseInt(document.getElementById('p-hospitals').value)||0,
+    location:document.getElementById('p-location').value,
+    email:document.getElementById('p-email').value,
+    phone:document.getElementById('p-phone').value,
+    linkedin:document.getElementById('p-linkedin').value,
+    open_to:document.getElementById('p-opento').value,
+  }).eq('id','00000000-0000-0000-0000-000000000001');
+  if(error)toast('Error: '+error.message,'error');
+  else toast('✓ Profile saved successfully!');
+}
+
+// PHOTO UPLOAD
+async function uploadPhoto(event){
+  const file=event.target.files[0];
+  if(!file)return;
+  if(file.size>5*1024*1024){toast('File too large (max 5MB)','error');return;}
+  toast('Uploading photo...');
+  const ext=file.name.split('.').pop();
+  const filename=`profile-${Date.now()}.${ext}`;
+  const{data,error}=await sb.storage.from('profile-photos').upload(filename,file,{upsert:true});
+  if(error){toast('Upload failed: '+error.message,'error');return;}
+  const{data:{publicUrl}}=sb.storage.from('profile-photos').getPublicUrl(filename);
+  await sb.from('profile').update({photo_url:publicUrl}).eq('id','00000000-0000-0000-0000-000000000001');
+  document.getElementById('photo-preview-wrap').innerHTML=`<img src="${publicUrl}" class="photo-preview">`;
+  document.getElementById('photo-url-display').textContent='Photo uploaded: '+publicUrl;
+  toast('✓ Photo uploaded and saved!');
+}
+
+// SPECIALTIES
+async function loadSpecialties(){
+  const{data}=await sb.from('specialties').select('*').order('sort_order');
+  if(!data)return;
+  document.getElementById('spec-list').innerHTML=data.length?data.map(s=>`
+    <div class="list-item">
+      <div class="list-item-info">
+        <div class="list-item-title">${s.icon} ${s.title}</div>
+        <div class="list-item-sub">${s.description.substring(0,100)}...</div>
+        <div style="margin-top:6px">${(s.tags||[]).map(t=>`<span style="background:rgba(45,192,176,.1);color:var(--teal);padding:2px 8px;border-radius:3px;font-size:11px;margin-right:4px">${t}</span>`).join('')}</div>
+      </div>
+      <div class="list-item-actions">
+        <button class="btn btn-red btn-sm" onclick="deleteItem('specialties','${s.id}',loadSpecialties)">🗑 Delete</button>
+      </div>
+    </div>`).join(''):'<div style="color:var(--muted);padding:20px">No specialties yet.</div>';
+}
+
+async function addSpecialty(){
+  const tags=document.getElementById('ns-tags').value.split(',').map(t=>t.trim()).filter(Boolean);
+  const{error}=await sb.from('specialties').insert({
+    icon:document.getElementById('ns-icon').value||'🏥',
+    title:document.getElementById('ns-title').value,
+    description:document.getElementById('ns-desc').value,
+    tags,sort_order:parseInt(document.getElementById('ns-order').value)||10
+  });
+  if(error){toast('Error: '+error.message,'error');return;}
+  toast('✓ Specialty added!');toggleAddForm('spec');
+  ['ns-icon','ns-title','ns-desc','ns-tags'].forEach(id=>document.getElementById(id).value='');
+  loadSpecialties();
+}
+
+// EXPERIENCE
+async function loadExperience(){
+  const{data}=await sb.from('experience').select('*').order('sort_order');
+  if(!data)return;
+  document.getElementById('exp-list').innerHTML=data.length?data.map(e=>`
+    <div class="list-item">
+      <div class="list-item-info">
+        <div class="list-item-title">${e.role}</div>
+        <div class="list-item-sub" style="color:var(--teal);margin-bottom:4px">${e.date_range} · ${e.organization}</div>
+        <div class="list-item-sub">${e.description.substring(0,120)}...</div>
+      </div>
+      <div class="list-item-actions">
+        <button class="btn btn-red btn-sm" onclick="deleteItem('experience','${e.id}',loadExperience)">🗑 Delete</button>
+      </div>
+    </div>`).join(''):'<div style="color:var(--muted);padding:20px">No experience entries yet.</div>';
+}
+
+async function addExperience(){
+  const{error}=await sb.from('experience').insert({
+    date_range:document.getElementById('ne-date').value,
+    role:document.getElementById('ne-role').value,
+    organization:document.getElementById('ne-org').value,
+    description:document.getElementById('ne-desc').value,
+    sort_order:parseInt(document.getElementById('ne-order').value)||10
+  });
+  if(error){toast('Error: '+error.message,'error');return;}
+  toast('✓ Experience added!');toggleAddForm('exp');
+  ['ne-date','ne-role','ne-org','ne-desc'].forEach(id=>document.getElementById(id).value='');
+  loadExperience();
+}
+
+// EDUCATION
+async function loadEducation(){
+  const{data}=await sb.from('education').select('*').order('sort_order');
+  if(!data)return;
+  document.getElementById('edu-list').innerHTML=data.length?data.map(e=>`
+    <div class="list-item">
+      <div class="list-item-info">
+        <div class="list-item-title">${e.icon} ${e.degree}</div>
+        <div class="list-item-sub">${e.school} · ${e.year_info}</div>
+      </div>
+      <div class="list-item-actions">
+        <button class="btn btn-red btn-sm" onclick="deleteItem('education','${e.id}',loadEducation)">🗑 Delete</button>
+      </div>
+    </div>`).join(''):'<div style="color:var(--muted);padding:20px">No education entries yet.</div>';
+}
+
+async function addEducation(){
+  const{error}=await sb.from('education').insert({
+    icon:document.getElementById('nedu-icon').value||'🎓',
+    degree:document.getElementById('nedu-degree').value,
+    school:document.getElementById('nedu-school').value,
+    year_info:document.getElementById('nedu-year').value,
+    sort_order:parseInt(document.getElementById('nedu-order').value)||10
+  });
+  if(error){toast('Error: '+error.message,'error');return;}
+  toast('✓ Education added!');toggleAddForm('edu');
+  ['nedu-icon','nedu-degree','nedu-school','nedu-year'].forEach(id=>document.getElementById(id).value='');
+  loadEducation();
+}
+
+// SKILLS
+async function loadSkills(){
+  const{data}=await sb.from('skills').select('*').order('sort_order');
+  if(!data)return;
+  document.getElementById('skill-list').innerHTML=data.length?data.map(s=>`
+    <div class="list-item">
+      <div class="list-item-info" style="flex:1">
+        <div class="list-item-title">${s.name}</div>
+        <div class="skill-bar-preview"><div class="skill-bar-fill" style="width:${s.percentage}%"></div></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">${s.percentage}% proficiency</div>
+      </div>
+      <div class="list-item-actions">
+        <button class="btn btn-red btn-sm" onclick="deleteItem('skills','${s.id}',loadSkills)">🗑 Delete</button>
+      </div>
+    </div>`).join(''):'<div style="color:var(--muted);padding:20px">No skills yet.</div>';
+}
+
+async function addSkill(){
+  const{error}=await sb.from('skills').insert({
+    name:document.getElementById('nsk-name').value,
+    percentage:parseInt(document.getElementById('nsk-pct').value)||85,
+    sort_order:parseInt(document.getElementById('nsk-order').value)||10
+  });
+  if(error){toast('Error: '+error.message,'error');return;}
+  toast('✓ Skill added!');toggleAddForm('skill');
+  document.getElementById('nsk-name').value='';
+  loadSkills();
+}
+
+// MESSAGES
+async function loadMessages(){
+  const{data}=await sb.from('contact_messages').select('*').order('created_at',{ascending:false});
+  if(!data)return;
+  const unread=data.filter(m=>!m.is_read).length;
+  const badge=document.getElementById('unread-badge');
+  if(unread>0){badge.textContent=unread;badge.style.display='inline-block';}
+  document.getElementById('messages-tbody').innerHTML=data.length?data.map(m=>`
+    <tr class="${m.is_read?'msg-read':'msg-unread'}">
+      <td><span class="${m.is_read?'badge-read':'badge-unread'}">${m.is_read?'Read':'New'}</span></td>
+      <td><div style="font-weight:500">${m.first_name} ${m.last_name}</div><div style="font-size:11px;color:var(--muted)">${m.email}</div></td>
+      <td>${m.subject||'—'}</td>
+      <td class="msg-preview">${m.message}</td>
+      <td style="white-space:nowrap;font-size:11px">${new Date(m.created_at).toLocaleDateString()}</td>
+      <td>${!m.is_read?`<button class="btn btn-outline btn-sm" onclick="markRead('${m.id}')">✓ Mark Read</button>`:'<span style="color:var(--muted);font-size:11px">—</span>'}</td>
+    </tr>`).join(''):'<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--muted)">No messages yet.</td></tr>';
+}
+
+async function markRead(id){
+  await sb.from('contact_messages').update({is_read:true}).eq('id',id);
+  toast('✓ Marked as read');loadMessages();loadDashboard();
+}
+
+// DASHBOARD
+async function loadDashboard(){
+  const[{count:total},{count:unread},{count:specs},{count:skillsC}]=await Promise.all([
+    sb.from('contact_messages').select('*',{count:'exact',head:true}),
+    sb.from('contact_messages').select('*',{count:'exact',head:true}).eq('is_read',false),
+    sb.from('specialties').select('*',{count:'exact',head:true}),
+    sb.from('skills').select('*',{count:'exact',head:true}),
+  ]);
+  document.getElementById('ds-messages').textContent=total||0;
+  document.getElementById('ds-unread').textContent=unread||0;
+  document.getElementById('ds-specialties').textContent=specs||0;
+  document.getElementById('ds-skills').textContent=skillsC||0;
+  // Preview messages
+  const{data:msgs}=await sb.from('contact_messages').select('*').order('created_at',{ascending:false}).limit(3);
+  document.getElementById('dash-messages-preview').innerHTML=msgs&&msgs.length?msgs.map(m=>`
+    <div style="padding:14px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:13px;font-weight:500">${m.first_name} ${m.last_name} ${!m.is_read?'<span style="background:rgba(45,192,176,.15);color:var(--teal);font-size:10px;padding:2px 7px;border-radius:10px;margin-left:6px">New</span>':''}</div>
+        <div style="font-size:12px;color:var(--muted)">${m.subject||m.message.substring(0,60)}</div>
+      </div>
+      <div style="font-size:11px;color:var(--muted)">${new Date(m.created_at).toLocaleDateString()}</div>
+    </div>`).join(''):'<div style="color:var(--muted);font-size:13px">No messages yet.</div>';
+}
+
+// DELETE ITEM
+async function deleteItem(table,id,reloadFn){
+  if(!confirm('Delete this item?'))return;
+  const{error}=await sb.from(table).delete().eq('id',id);
+  if(error){toast('Error: '+error.message,'error');return;}
+  toast('✓ Deleted'); reloadFn();
+}
+</script>
+</body>
+</html>
